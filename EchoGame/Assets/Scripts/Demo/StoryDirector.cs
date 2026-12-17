@@ -75,11 +75,15 @@ public class StoryDirector : MonoBehaviour
     void CreateNotes()
     {
         var papers = new List<SpriteRenderer>();
-        var used = new HashSet<string>();
+
         foreach (var sr in FindObjectsOfType<SpriteRenderer>())
         {
             string n = sr.gameObject.name;
-            if (n.StartsWith("paper_") && used.Add(n)) papers.Add(sr);
+            if (!n.StartsWith("paper_")) continue;
+            // По одной странице в каждой части станции.
+            float x = sr.transform.position.x;
+            if ((n == "paper_1" && x < 8) || (n == "paper_3" && x > 8) ||
+                (n == "paper_2" && x > 18)) papers.Add(sr);
         }
         papers.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
 
@@ -153,7 +157,7 @@ public class StoryDirector : MonoBehaviour
 
     public void OpenNote(StoryNote note)
     {
-        if (openNote != null || Time.frameCount == closedFrame) return; // E, которым закрыли записку, не должно открыть её снова
+        if (!gm.IsPlaying || openNote != null || Time.frameCount == closedFrame) return; // E, которым закрыли записку, не должно открыть её снова
         openNote = note;
         openedFrame = Time.frameCount;
         if (!note.WasRead) NotesRead++;

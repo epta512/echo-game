@@ -55,6 +55,10 @@ public class PlayerController : MonoBehaviour
         AimDirection = Vector2.right;
     }
 
+    public bool scripted;
+    public Vector2 routeDirection, routeAim;
+    public bool routeSneak, routeRun;
+
     void Update()
     {
         if (!canMove)
@@ -67,7 +71,8 @@ public class PlayerController : MonoBehaviour
         bool sneak = Input.GetKey(KeyCode.C) || Input.GetKey(KeyCode.LeftControl);
         bool run = Input.GetKey(KeyCode.LeftShift);
 
-        MovePlayer(input, sneak, run, Time.deltaTime);
+        if (scripted) MovePlayer(routeDirection, routeSneak, routeRun, Time.deltaTime);
+        else MovePlayer(input, sneak, run, Time.deltaTime);
         Footsteps();
         Aim();
         UpdateRing();
@@ -116,7 +121,7 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
-        rb.velocity = input * speed;
+        rb.velocity = canMove ? input * speed : Vector2.zero;
     }
 
     void Footsteps()
@@ -153,7 +158,7 @@ public class PlayerController : MonoBehaviour
     void Aim()
     {
         Vector3 mouse = cam.ScreenToWorldPoint(Input.mousePosition);
-        Vector2 dir = mouse - transform.position;
+        Vector2 dir = scripted ? routeAim : mouse - transform.position;
         if (dir.sqrMagnitude < 0.01f) return;
         AimDirection = dir.normalized;
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;

@@ -66,41 +66,53 @@ public class Flare : MonoBehaviour
 
     void Update()
     {
+        if (!GameManager.Instance.IsPlaying) return;
         if (burning) Burn();
         else Fly();
     }
 
     void Fly()
     {
-        float step = Speed * Time.deltaTime;
+        float step = Mathf.Min(MaxDistance - travelled, Speed * Time.deltaTime);
         Vector2 pos = transform.position;
 
-        if (Physics2D.CircleCast(pos, 0.05f, direction, wallFilter, hits, step) > 0)
-        {
-            Spark.Burst(hits[0].point, 8, flameColor, 2f);
-            Land(hits[0].point + hits[0].normal * 0.1f);
-            return;
-        }
-
-        pos += direction * step;
-        transform.position = pos;
-        travelled += step;
-
+        bool wall = Physics2D.CircleCast(pos, 0.05f, direction, wallFilter, hits, step) > 0;
+        float reach = wall ? hits[0].distance : step;
+        EnemyAI closest = null;
         for (int i = 0; i < EnemyAI.All.Count; i++)
         {
             EnemyAI enemy = EnemyAI.All[i];
             if (enemy.IsStunned) continue;
-            if (((Vector2)enemy.transform.position - pos).sqrMagnitude > HitRadius * HitRadius) continue;
+            Vector2 delta = (Vector2)enemy.transform.position - pos;
+            float along = Vector2.Dot(delta, direction);
+            float square = HitRadius * HitRadius - (delta.sqrMagnitude - along * along);
+            if (square < 0 || along < 0 || (wall && along > hits[0].distance)) continue;
+            float contact = Mathf.Max(0, along - Mathf.Sqrt(square));
+            if (contact > reach) continue;
+            reach = contact;
+            closest = enemy;
+        }
 
-            enemy.Stun(StunTime);
+        pos += direction * reach;
+        transform.position = pos;
+        travelled += reach;
+        if (closest != null)
+        {
+            closest.Stun(StunTime);
             Spark.Burst(pos, 28, new Color(1f, 0.85f, 0.6f), 3.5f);
             var clip = EchoAssets.Clip("creature_stun");
             var source = GameManager.Instance.GetComponent<AudioSource>(); // 2D-звук: PlayClipAtPoint в 2D-игре слышно слишком тихо
             if (clip != null && source != null) source.PlayOneShot(clip, 0.9f);
-            Land(pos - direction * 0.25f);
+            Land(pos);
             return;
         }
 
+        if (wall)
+        {
+            Spark.Burst(pos, 8, flameColor, 2f);
+            Land(pos);
+            return;
+        }
         Spark.Emit(pos, -direction * 0.6f + Random.insideUnitCircle * 0.3f, flameColor, 0.3f);
         if (travelled >= MaxDistance) Land(pos);
     }

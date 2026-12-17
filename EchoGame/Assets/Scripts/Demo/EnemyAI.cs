@@ -79,6 +79,7 @@ public class EnemyAI : MonoBehaviour
 
     void Update()
     {
+        if (!GameManager.Instance.IsPlaying) return;
         Vector2 pos = transform.position;
         Vector2 toPlayer = (Vector2)player.transform.position - pos;
         float radius = player.HearRadius;
@@ -205,6 +206,7 @@ public class EnemyAI : MonoBehaviour
     void FixedUpdate()
     {
         Vector2 pos = transform.position;
+        if (!GameManager.Instance.IsPlaying) { rb.velocity = Vector2.zero; return; }
         Vector2 target = pos;
         float speed = 0f;
 
@@ -264,7 +266,7 @@ public class EnemyAI : MonoBehaviour
 
     void OnCollisionEnter2D(Collision2D collision)
     {
-        if (state == State.Stunned) return;
+        if (state == State.Stunned || !GameManager.Instance.IsPlaying) return;
         if (collision.collider.GetComponent<PlayerController>() == null) return;
 
         GameManager.Instance.DamagePlayer();

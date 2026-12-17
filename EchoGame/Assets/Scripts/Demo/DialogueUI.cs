@@ -52,6 +52,9 @@ public class DialogueUI : MonoBehaviour
 
     void Update()
     {
+        if (subtitleBox.activeSelf && Time.timeScale == 0) subtitleBox.SetActive(false);
+        if (!subtitleBox.activeSelf && radioRoutine != null && Time.timeScale > 0) subtitleBox.SetActive(true);
+        if (barValue == barTarget) return;
         barValue = Mathf.MoveTowards(barValue, barTarget, Time.unscaledDeltaTime * BarHeight * 2.5f);
         topBar.sizeDelta = new Vector2(0f, barValue);
         bottomBar.sizeDelta = new Vector2(0f, barValue);
@@ -96,7 +99,8 @@ public class DialogueUI : MonoBehaviour
         ShowSpeaker(line);
         yield return null; // нажатие, которое запустило сцену, не должно пролистать реплику
         yield return Type(bodyText, line.text, CharDelay);
-        while (!Skip && !AdvancePressed()) yield return null;
+        if (DemoRoute.Enabled) yield return new WaitForSecondsRealtime(1.35f);
+        else while (!Skip && !AdvancePressed()) yield return null;
         subtitleBox.SetActive(false);
     }
 
@@ -123,9 +127,9 @@ public class DialogueUI : MonoBehaviour
             Line line = radioQueue.Dequeue();
             ShowSpeaker(line);
             yield return Type(bodyText, line.text, CharDelay);
-            yield return new WaitForSecondsRealtime(1.4f + line.text.Length * 0.035f);
+            yield return new WaitForSeconds(1.4f + line.text.Length * 0.035f);
             subtitleBox.SetActive(false);
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return null;
         }
         radioRoutine = null;
     }
@@ -161,6 +165,7 @@ public class DialogueUI : MonoBehaviour
     {
         for (int i = 1; i <= text.Length; i++)
         {
+            while (Time.timeScale == 0) yield return null;
             if (Skip || AdvancePressed())
             {
                 target.text = text;

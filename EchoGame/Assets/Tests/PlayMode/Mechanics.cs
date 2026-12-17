@@ -97,4 +97,34 @@ public class Mechanics
         Assert.AreEqual(1, story.NotesRead);
         story.CloseNote();
     }
+
+    [UnityTest]
+    public IEnumerator PausePreventsCrateAndShot()
+    {
+        var crate = GameObject.Find("Crate_1").GetComponent<Crate>();
+        player.GetComponent<Rigidbody2D>().position = crate.transform.position;
+        yield return new WaitForFixedUpdate();
+        yield return null;
+        game.SetPause(true);
+        var gun = player.GetComponent<FlareGun>();
+        float air = game.Air;
+        crate.Open();
+        gun.TryFire(Vector2.right);
+        Assert.Zero(gun.Shots);
+        Assert.AreEqual(air, game.Air);
+        game.SetPause(false);
+        crate.Open();
+        Assert.AreEqual(air + crate.airBonus, game.Air, 0.01f);
+    }
+
+    [UnityTest]
+    public IEnumerator FlareStunsAndBecomesALure()
+    {
+        enemy.GetComponent<Rigidbody2D>().position = player.transform.position + 2 * Vector3.right;
+        yield return new WaitForFixedUpdate();
+        player.GetComponent<FlareGun>().TryFire(Vector2.right);
+        yield return new WaitForSeconds(0.6f);
+        Assert.IsTrue(enemy.IsStunned);
+        Assert.IsNotNull(NoiseEmitter.Nearest(enemy.transform.position));
+    }
 }

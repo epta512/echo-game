@@ -44,6 +44,7 @@ public class GameManager : MonoBehaviour
     float messageTimer;
     float flash;
     Text startHint;
+    GameObject hud;
     int health;
     int damage;
     bool hasPrototype;
@@ -79,6 +80,8 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
+        Time.timeScale = 1;
+        if (DemoRoute.Enabled) gameObject.AddComponent<DemoRoute>();
         air = startAir;
         health = maxHealth;
         gameState = GameState.Start;
@@ -94,7 +97,12 @@ public class GameManager : MonoBehaviour
         endPanel.SetActive(false);
         player.canMove = false;
         messageText.text = "";
+        hud = airText.transform.parent.parent.gameObject;
         BuildExtraHud();
+        endStats.rectTransform.sizeDelta = new Vector2(800, 150);
+        endStats.fontSize = 20;
+        endPanel.transform.Find("Card").GetComponent<RectTransform>().sizeDelta = new Vector2(660, 160);
+        pausePanel.transform.Find("Hint").GetComponent<RectTransform>().sizeDelta = new Vector2(980, 100);
         UpdateUI();
     }
 
@@ -108,7 +116,7 @@ public class GameManager : MonoBehaviour
                 if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
                 break;
             case GameState.Playing:
-                if (Input.GetKeyDown(KeyCode.Escape)) SetPause(true);
+                if (Input.GetKeyDown(KeyCode.Escape)) { SetPause(true); break; }
                 air -= Time.deltaTime;
                 playTime += Time.deltaTime;
                 if (air <= 0f)
@@ -132,19 +140,20 @@ public class GameManager : MonoBehaviour
             // Cutscene и Reading: ввод обрабатывает StoryDirector
         }
 
+        if (hud.activeSelf != IsPlaying) hud.SetActive(IsPlaying);
         if (gameState == GameState.Start)
             startHint.color = new Color(0.95f, 0.78f, 0.42f, 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 3f));
 
         if (messageTimer > 0f)
         {
-            messageTimer -= Time.unscaledDeltaTime;
+            messageTimer -= Time.deltaTime;
             if (messageTimer <= 0f) messageText.text = "";
         }
 
         UpdateUI();
     }
 
-    void StartIntro()
+    public void StartIntro()
     {
         gameState = GameState.Cutscene;
         startPanel.SetActive(false);
@@ -165,8 +174,10 @@ public class GameManager : MonoBehaviour
         if (IsPlaying) ShowMessage("ПКМ или F - ракетница. Зарядов: " + flareGun.ammo, 4f);
     }
 
-    void SetPause(bool paused)
+    public void SetPause(bool paused)
     {
+        if (paused ? !IsPlaying : gameState != GameState.Paused) return;
+        player.canMove = !paused;
         gameState = paused ? GameState.Paused : GameState.Playing;
         pausePanel.SetActive(paused);
         Time.timeScale = paused ? 0f : 1f;
@@ -248,7 +259,7 @@ public class GameManager : MonoBehaviour
             flareText.text = "x " + flareGun.ammo;
             flareText.color = flareGun.ammo > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
         }
-        if (notesText != null && story.NotesRead != shownNotes)
+        if (notesText != null && story.NotesTotal > 0 && story.NotesRead != shownNotes)
         {
             shownNotes = story.NotesRead;
             notesText.text = "записки " + story.NotesRead + "/" + story.NotesTotal;
@@ -262,7 +273,7 @@ public class GameManager : MonoBehaviour
         if (canvas == null) return;
 
         var panel = new GameObject("FlarePanel", typeof(RectTransform));
-        panel.transform.SetParent(canvas.transform, false);
+        panel.transform.SetParent(hud.transform, false);
         var rect = (RectTransform)panel.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
         rect.anchoredPosition = new Vector2(-20f, -20f);
@@ -293,6 +304,7 @@ public class GameManager : MonoBehaviour
         text.transform.SetParent(parent, false);
         text.font = font;
         text.fontSize = size;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
         text.alignment = TextAnchor.MiddleLeft;
         text.color = Color.white;
         text.raycastTarget = false;
@@ -340,7 +352,7 @@ public class GameManager : MonoBehaviour
         endTitle.text = title;
         endTitle.color = won ? new Color(0.5f, 0.85f, 0.6f) : new Color(1f, 0.4f, 0.35f);
         endStats.text = "Время: " + Mathf.RoundToInt(playTime) + " с     Потеряно жизней: " + damage + "\n" +
-                        "Существа охотились: " + wakeups + " раз     Ракет выпущено: " + flareGun.Shots + "\n" +
+                        "Погонь: " + wakeups + "     Ракет выпущено: " + flareGun.Shots + "\n" +
                         "Записок найдено: " + story.NotesRead + " из " + story.NotesTotal;
         SetPanelText(endPanel, "Hint", hasPrototype ? "Пробел - заново     P - прототип     Esc - выход" : "Пробел - заново     Esc - выход");
         if (!won) story.OnLose();

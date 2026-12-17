@@ -14,17 +14,18 @@ public class Crate : MonoBehaviour
 
     void Update()
     {
-        if (!playerNear || opened) return;
+        if (!GameManager.Instance.IsPlaying || !playerNear || opened) return;
         if (Input.GetKeyDown(KeyCode.E)) Open();
     }
 
-    void Open()
+    public void Open()
     {
+        if (!GameManager.Instance.IsPlaying || !playerNear || opened) return;
         opened = true;
         GetComponent<SpriteRenderer>().sprite = openSprite;
         if (glow != null) glow.enabled = false;
         player.AddNoise(player.IsSneaking() ? 4f : 10f);
-        if (openClip != null) AudioSource.PlayClipAtPoint(openClip, transform.position, 0.6f);
+        if (openClip != null) player.GetComponent<AudioSource>().PlayOneShot(openClip, 0.6f);
         GameManager.Instance.AddAir(airBonus);
         GameManager.Instance.SetHint("");
     }

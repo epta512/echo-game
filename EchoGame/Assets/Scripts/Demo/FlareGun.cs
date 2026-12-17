@@ -50,7 +50,7 @@ public class FlareGun : MonoBehaviour
         nextShot = Time.time + cooldown;
 
         Vector3 muzzle = transform.position + (Vector3)(dir * 0.3f);
-        Flare.Launch(muzzle, dir);
+        Flare.Launch(transform.position, dir);
         player.AddNoise(shotNoise);
 
         var flash = EchoAssets.CreateLight(muzzle, new Color(1f, 0.6f, 0.4f), 2.4f, 3f);

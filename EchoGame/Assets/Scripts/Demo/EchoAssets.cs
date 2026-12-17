@@ -57,7 +57,11 @@ public static class EchoAssets
         {
             if (font != null) return font;
             var gm = GameManager.Instance;
-            if (gm != null && gm.messageText != null) font = gm.messageText.font;
+            if (gm != null && gm.startPanel != null)
+            {
+                var authors = gm.startPanel.transform.Find("Authors");
+                if (authors != null) font = authors.GetComponent<Text>().font;
+            }
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             return font;
         }
