@@ -30,7 +30,13 @@ public class StoryDirector : MonoBehaviour
             "Ракетница их глушит, проверил сам: попал, и тварь легла секунд на пять. Но на выстрел сбегаются остальные.\n\n" +
             "Горящая ракета на полу тянет их к себе, пока не погаснет. Так я и проскочил к турникетам. " +
             "Кто читает: бросай огонь подальше от себя."
-        }
+        },
+        { "Насосная. 04:19", "Нижний ход затопило. Держись правой стены до первой перемычки, дальше сворачивай на свет." },
+        { "На обороте схемы", "Запасной баллон оставил за первой перегородкой. Шипение ящика слышно даже под водой. Открывай медленно." },
+        { "Записка Миши", "Карпов ушёл к вагонам. Я слышу его рацию за стеной, а в ответ одни щелчки." },
+        { "Депо. Наряд № 17", "Ворота переведены на ручной привод. Подходить со стороны мастерской. При запуске цепь гремит на весь цех." },
+        { "Лист из журнала", "Ракетой отвёл двоих в дальний пролёт. Пока они кружили у огня, дошёл до мастерской." },
+        { "Карпов", "Нина, если найдёшь листок, проверь запасную шахту. Увёл ребят туда. За нами ворота не закрывай." }
     };
 
     readonly HashSet<string> said = new HashSet<string>();
@@ -90,7 +96,8 @@ public class StoryDirector : MonoBehaviour
         for (int i = 0; i < papers.Count && i < noteTexts.GetLength(0); i++)
         {
             var note = papers[i].gameObject.AddComponent<StoryNote>();
-            note.Init(noteTexts[i, 0], noteTexts[i, 1]);
+            int page = gm.Level * 3 + i;
+            note.Init(noteTexts[page, 0], noteTexts[page, 1]);
             notes.Add(note);
         }
     }
@@ -112,7 +119,7 @@ public class StoryDirector : MonoBehaviour
         if (player.InWater) Once("water", DialogueUI.Sedov, "В воде шагов почти не слышно. Зато ноги вязнут.");
         if (gm.Air < 30f) Once("air", DialogueUI.Nina, "По датчику воздуха у тебя на полминуты. Поторопись.");
         if (lobby != null && Vector2.Distance(player.transform.position, lobby.position) < 2.2f)
-            Once("lobby", DialogueUI.Nina, "Вижу тебя на камере вестибюля. За турникетами лестница, ты почти дошёл.");
+            Once("lobby", DialogueUI.Nina, "Вижу тебя на камере вестибюля. Проверь лестницу за турникетами.");
     }
 
     void Once(string key, string who, string text)
@@ -173,7 +180,7 @@ public class StoryDirector : MonoBehaviour
         closedFrame = Time.frameCount;
         ui.HideNote();
         gm.EndReading();
-        if (NotesRead == 3) Once("notes", DialogueUI.Sedov, "Карпов всё записал. Ракету надо бросать подальше от себя.");
+        if (gm.Level == 0 && NotesRead == 3) Once("notes", DialogueUI.Sedov, "Карпов всё записал. Ракету надо бросать подальше от себя.");
     }
 
     // ---------- Кат-сцены ----------
@@ -196,10 +203,22 @@ public class StoryDirector : MonoBehaviour
         var cam = gm.cameraFollow;
         yield return null; // Пробел, которым начали игру, не должен сразу пролистать надпись
 
+        if (gm.Level > 0)
+        {
+            yield return ui.Caption(GameManager.Locations[gm.Level] + (gm.Level == 1 ? "   04:19" : "   04:26"), 1.1f);
+            yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, gm.Level == 1
+                ? "Седов, у насосов по пояс воды. Держись синих ламп. У первой перегородки есть баллон."
+                : "Впереди мастерская. Ворота открываются вручную. Сначала уведи их от цепи."));
+            ui.SetLetterbox(false);
+            ui.Skip = false;
+            InCutscene = false;
+            done();
+            yield break;
+        }
         yield return ui.Caption("Станция «Эхо». 04:12", 1.2f);
         yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Седов, приём. Это диспетчерская. Слышишь меня?"));
         yield return ui.Say(new DialogueUI.Line(DialogueUI.Sedov, "Слышу. Вход засыпало, я на платформе."));
-        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Вентиляция на «Эхе» стоит. В баллоне у тебя минуты на полторы, а выход один: лестница в вестибюле."));
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Вентиляция на «Эхе» стоит. В баллоне у тебя минуты на полторы, попробуй выйти через вестибюль."));
 
         // Камера на секунду уходит к спящему существу, чтобы игрок увидел угрозу до начала игры.
         EnemyAI sleeper = NearestSleeper();
@@ -215,6 +234,23 @@ public class StoryDirector : MonoBehaviour
         done();
     }
 
+    public void Crossing(System.Action done) => StartCoroutine(Transfer(done));
+
+    IEnumerator Transfer(System.Action done)
+    {
+        InCutscene = true;
+        ui.ClearRadio();
+        ui.SetLetterbox(true);
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Sedov, gm.Level == 0 ?
+            "Лестница завалена. Внизу служебный проход, оттуда тянет сыростью." :
+            "Вижу рельсы. Дальше сухо. Только слышишь, как гудит настил?"));
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, gm.Level == 0 ?
+            "Это ход к депо. Смени баллон у двери. В тоннеле воздух на сорок восемь секунд." :
+            "Поставь последний баллон. За вагонами ворота, там выход наверх."));
+        yield return ui.FadeTo(1, 0.6f);
+        done();
+    }
+
     IEnumerator Outro(System.Action done)
     {
         InCutscene = true;
@@ -223,7 +259,7 @@ public class StoryDirector : MonoBehaviour
         ui.SetLetterbox(true);
 
         string notesLine = NotesRead == NotesTotal && NotesTotal > 0
-            ? "Нашёл журнал бригады Карпова. Он знал, как с ними справиться, но не успел."
+            ? "Карпов оставил записку. Ищите бригаду в запасной шахте."
             : NotesRead > 0
                 ? "Внизу остались записки бригады Карпова. Прочитал не все."
                 : "Их там несколько. Карпова я не нашёл.";

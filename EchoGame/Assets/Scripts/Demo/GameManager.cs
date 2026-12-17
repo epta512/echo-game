@@ -6,6 +6,12 @@ using UnityEngine.UI;
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
+    public static readonly string[] Locations = { "Станция «Эхо»", "Затопленный тоннель", "Депо" };
+    public static int LastLevel => Mathf.Clamp(PlayerPrefs.GetInt("echo.level", 0), 0, 2);
+    public int Level { get; private set; }
+    static bool autoStart;
+    public bool InMenu => gameState == GameState.Start;
+    public bool IsPaused => gameState == GameState.Paused;
 
     public float startAir = 120f;
     public int maxHealth = 3;
@@ -65,6 +71,7 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        Level = Mathf.Clamp(gameObject.scene.buildIndex, 0, 2);
         audioSource = GetComponent<AudioSource>();
         Application.targetFrameRate = 60;
         AudioListener.volume = PlayerPrefs.GetFloat("volume", 1f);
@@ -88,6 +95,8 @@ public class GameManager : MonoBehaviour
         hasPrototype = Application.CanStreamedLevelBeLoaded("Prototype");
         SetPanelText(startPanel, "StartHint", hasPrototype ? "Пробел - начать     P - прототип механики     Esc - выход" : "Пробел - начать     Esc - выход");
         SetPanelText(startPanel, "Authors", "Тураев А. А. - гейм-дизайн     Егоров А. С. - программирование\nБахуринская В. В. - звук     Есютина Я. О. - графика");
+        startPanel.transform.Find("Subtitle").GetComponent<Text>().text =
+            "1   Станция        2   Тоннель        3   Депо        Enter   Продолжить";
         UpdatePauseHint();
         SetDeepText(startPanel.transform, "Label_E", "ящик или записка");
         SetDeepText(startPanel.transform, "Label_МЫШЬ", "фонарик, ПКМ - ракетница");
@@ -99,8 +108,17 @@ public class GameManager : MonoBehaviour
         messageText.text = "";
         hud = airText.transform.parent.parent.gameObject;
         BuildExtraHud();
-        AmmoPickup.Place(new Vector2(16.8f, 10.4f));
-        AmmoPickup.Place(new Vector2(16.8f, 3.2f));
+        if (Level == 0)
+        {
+            AmmoPickup.Place(new Vector2(16.8f, 10.4f));
+            AmmoPickup.Place(new Vector2(16.8f, 3.2f));
+        }
+        else AmmoPickup.Place(Level == 1 ? new Vector2(12, 2.8f) : new Vector2(14.5f, 4.4f));
+        if (autoStart)
+        {
+            autoStart = false;
+            StartIntro();
+        }
         endStats.rectTransform.sizeDelta = new Vector2(800, 150);
         endStats.fontSize = 20;
         endPanel.transform.Find("Card").GetComponent<RectTransform>().sizeDelta = new Vector2(660, 160);
@@ -113,7 +131,10 @@ public class GameManager : MonoBehaviour
         switch (gameState)
         {
             case GameState.Start:
-                if (Input.GetKeyDown(KeyCode.Space)) StartIntro();
+                if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Alpha1)) SelectLevel(0);
+                if (Input.GetKeyDown(KeyCode.Alpha2)) SelectLevel(1);
+                if (Input.GetKeyDown(KeyCode.Alpha3)) SelectLevel(2);
+                if (Input.GetKeyDown(KeyCode.Return)) SelectLevel(LastLevel);
                 if (Input.GetKeyDown(KeyCode.P) && hasPrototype) SceneManager.LoadScene("Prototype");
                 if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
                 break;
@@ -130,14 +151,14 @@ public class GameManager : MonoBehaviour
             case GameState.Paused:
                 if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space)) SetPause(false);
                 if (Input.GetKeyDown(KeyCode.R)) Restart();
-                if (Input.GetKeyDown(KeyCode.Q)) Application.Quit();
+                if (Input.GetKeyDown(KeyCode.Q)) Menu();
                 if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) ChangeVolume(-0.1f);
                 if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus)) ChangeVolume(0.1f);
                 break;
             case GameState.Ended:
                 if (Input.GetKeyDown(KeyCode.Space)) Restart();
                 if (Input.GetKeyDown(KeyCode.P) && hasPrototype) SceneManager.LoadScene("Prototype");
-                if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
+                if (Input.GetKeyDown(KeyCode.Escape)) Menu();
                 break;
             // Cutscene и Reading: ввод обрабатывает StoryDirector
         }
@@ -155,8 +176,29 @@ public class GameManager : MonoBehaviour
         UpdateUI();
     }
 
+    public void SelectLevel(int index)
+    {
+        if (!InMenu || index < 0 || index >= Locations.Length) return;
+        if (index == Level) StartIntro();
+        else Load(index, true);
+    }
+
+    public void Menu() => Load(0, false);
+
+    void Load(int index, bool play)
+    {
+        Time.timeScale = 1;
+        autoStart = play;
+        SceneManager.LoadScene(index);
+    }
+
     public void StartIntro()
     {
+        if (!DemoRoute.Enabled)
+        {
+            PlayerPrefs.SetInt("echo.level", Level);
+            PlayerPrefs.Save();
+        }
         gameState = GameState.Cutscene;
         startPanel.SetActive(false);
         story.PlayIntro(StartGame);
@@ -171,7 +213,8 @@ public class GameManager : MonoBehaviour
 
     IEnumerator StartMessages()
     {
-        ShowMessage("Доберись до выхода в вестибюле", 4f);
+        ShowMessage(Level == 0 ? "Пройди к турникетам" : Level == 1 ?
+            "Ищи проход между насосами" : "Подойди к воротам и нажми E", 4f);
         yield return new WaitForSeconds(4.5f);
         if (IsPlaying) ShowMessage("ПКМ или F - ракетница. Зарядов: " + flareGun.ammo, 4f);
     }
@@ -209,15 +252,11 @@ public class GameManager : MonoBehaviour
 
     void UpdatePauseHint()
     {
-        SetPanelText(pausePanel, "Hint", "Esc - продолжить     R - заново     Q - выход\n" +
+        SetPanelText(pausePanel, "Hint", "Esc - продолжить     R - заново     Q - в меню\n" +
                                          "- / + громкость: " + Mathf.RoundToInt(AudioListener.volume * 100f) + "%");
     }
 
-    void Restart()
-    {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
-    }
+    public void Restart() => Load(Level, true);
 
     void UpdateUI()
     {
@@ -343,7 +382,8 @@ public class GameManager : MonoBehaviour
         if (winClip != null) audioSource.PlayOneShot(winClip);
         gameState = GameState.Cutscene;
         player.canMove = false;
-        story.PlayOutro(() => EndGame(true, "Ты выбрался наверх"));
+        if (Level < 2) story.Crossing(() => Load(Level + 1, true));
+        else story.PlayOutro(() => EndGame(true, "Ты выбрался наверх"));
     }
 
     void EndGame(bool won, string title)
@@ -356,7 +396,7 @@ public class GameManager : MonoBehaviour
         endStats.text = "Время: " + Mathf.RoundToInt(playTime) + " с     Потеряно жизней: " + damage + "\n" +
                         "Погонь: " + wakeups + "     Ракет выпущено: " + flareGun.Shots + "\n" +
                         "Записок найдено: " + story.NotesRead + " из " + story.NotesTotal;
-        SetPanelText(endPanel, "Hint", hasPrototype ? "Пробел - заново     P - прототип     Esc - выход" : "Пробел - заново     Esc - выход");
+        SetPanelText(endPanel, "Hint", hasPrototype ? "Пробел - заново     P - прототип     Esc - в меню" : "Пробел - заново     Esc - в меню");
         if (!won) story.OnLose();
     }
 
