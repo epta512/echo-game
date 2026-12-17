@@ -1,0 +1,23 @@
+# Unity: генерируемые папки
+EchoGame/[Ll]ibrary/
+EchoGame/[Tt]emp/
+EchoGame/[Oo]bj/
+EchoGame/[Ll]ogs/
+EchoGame/[Uu]ser[Ss]ettings/
+EchoGame/[Bb]uild/
+EchoGame/[Bb]uilds/
+EchoGame/*.csproj
+EchoGame/*.sln
+EchoGame/*.user
+EchoGame/*.pidb
+EchoGame/*.booproj
+EchoGame/*.unityproj
+EchoGame/.vs/
+
+# Готовые сборки (выкладываются в GitHub Releases, а не в репозиторий)
+Builds/
+
+# Системные и временные файлы
+.DS_Store
+~$*
+*.tmp
