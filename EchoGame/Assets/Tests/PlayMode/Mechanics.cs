@@ -175,4 +175,19 @@ public class Mechanics
         Assert.IsTrue(player.canMove);
         Assert.AreSame(player.transform, game.cameraFollow.target);
     }
+
+    [Test]
+    public void SettingsCoverPauseAndReturnToIt()
+    {
+        game.SetPause(true);
+        var menu = game.GetComponent<EchoMenu>();
+        menu.ShowSettings();
+        var backdrop = GameObject.Find("Canvas/Настройки").GetComponent<UnityEngine.UI.Image>();
+        Assert.AreEqual(1f, backdrop.color.a);
+        menu.CloseSettings();
+        Assert.IsTrue(game.IsPaused);
+        Assert.IsFalse(menu.ShowingSettings);
+        game.SetPause(false);
+        Assert.IsTrue(game.IsPlaying);
+    }
 }

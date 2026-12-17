@@ -6,7 +6,7 @@ using UnityEngine.UI;
 public class EchoMenu : MonoBehaviour
 {
     static readonly Color Gold = new Color32(242, 199, 107, 255);
-    static readonly Color Ink = new Color32(9, 15, 22, 242);
+    static readonly Color Ink = new Color32(9, 15, 22, 255);
     GameManager game;
     GameObject settings, loading;
     Text volume, fullscreen, destination;

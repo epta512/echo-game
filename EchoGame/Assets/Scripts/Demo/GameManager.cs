@@ -50,6 +50,7 @@ public class GameManager : MonoBehaviour
     float messageTimer;
     float flash;
     EchoMenu menu;
+    int resumedFrame = -1;
     GameObject hud;
     int health;
     int damage;
@@ -157,7 +158,7 @@ public class GameManager : MonoBehaviour
                 if (Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
                 break;
             case GameState.Playing:
-                if (Input.GetKeyDown(KeyCode.Escape)) { SetPause(true); break; }
+                if (Time.frameCount != resumedFrame && Input.GetKeyDown(KeyCode.Escape)) { SetPause(true); break; }
                 air -= Time.deltaTime;
                 playTime += Time.deltaTime;
                 if (air <= 0f)
@@ -279,6 +280,7 @@ public class GameManager : MonoBehaviour
 
     public void EndReading()
     {
+        resumedFrame = Time.frameCount;
         gameState = GameState.Playing;
         player.canMove = true;
         Time.timeScale = 1f;
