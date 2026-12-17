@@ -2,6 +2,9 @@ using UnityEngine;
 
 public class PlayerController : MonoBehaviour
 {
+    public enum MoveMode { Idle, Sneak, Walk, Run }
+    static readonly string[] modeNames = { "стоишь", "крадёшься", "идёшь", "бежишь" };
+
     [Header("Speed")]
     public float sneakSpeed = 0.55f;
     public float walkSpeed = 1.05f;
@@ -25,7 +28,11 @@ public class PlayerController : MonoBehaviour
 
     public float Noise { get; private set; }
     public float HearRadius { get { return Noise * radiusPerNoise; } }
-    public string Mode { get; private set; }
+    public MoveMode Move { get; private set; }
+    public string Mode { get { return modeNames[(int)Move]; } }
+    public Vector2 AimDirection { get; private set; }
+    public bool OnMetal { get { return surface != null && surface.kind == SurfaceZone.Kind.Metal; } }
+    public bool InWater { get { return surface != null && surface.kind == SurfaceZone.Kind.Water; } }
     public bool canMove;
 
     Rigidbody2D rb;
@@ -44,7 +51,8 @@ public class PlayerController : MonoBehaviour
         audioSource = GetComponent<AudioSource>();
         cam = Camera.main;
         bodyScale = body.localScale;
-        Mode = "стоишь";
+        Move = MoveMode.Idle;
+        AimDirection = Vector2.right;
     }
 
     void Update()
@@ -62,30 +70,30 @@ public class PlayerController : MonoBehaviour
         float noiseRate = 0f;
         if (input == Vector2.zero)
         {
-            Mode = "стоишь";
+            Move = MoveMode.Idle;
             speed = 0f;
         }
         else if (sneak)
         {
-            Mode = "крадёшься";
+            Move = MoveMode.Sneak;
             speed = sneakSpeed;
         }
         else if (run)
         {
-            Mode = "бежишь";
+            Move = MoveMode.Run;
             speed = runSpeed;
             noiseRate = runNoise;
         }
         else
         {
-            Mode = "идёшь";
+            Move = MoveMode.Walk;
             speed = walkSpeed;
             noiseRate = walkNoise;
         }
 
         float mult = 1f;
-        if (surface != null && surface.kind == SurfaceZone.Kind.Metal) mult = 1.7f;
-        if (surface != null && surface.kind == SurfaceZone.Kind.Water)
+        if (OnMetal) mult = 1.7f;
+        if (InWater)
         {
             mult = 0.6f;
             speed *= 0.75f;
@@ -112,12 +120,12 @@ public class PlayerController : MonoBehaviour
         stepTimer -= Time.deltaTime;
         if (stepTimer > 0f) return;
 
-        stepTimer = Mode == "бежишь" ? 0.25f : Mode == "крадёшься" ? 0.55f : 0.38f;
-        float volume = Mode == "бежишь" ? 0.7f : Mode == "крадёшься" ? 0.1f : 0.35f;
+        stepTimer = Move == MoveMode.Run ? 0.25f : Move == MoveMode.Sneak ? 0.55f : 0.38f;
+        float volume = Move == MoveMode.Run ? 0.7f : Move == MoveMode.Sneak ? 0.1f : 0.35f;
 
         AudioClip clip = stepConcrete;
-        if (surface != null && surface.kind == SurfaceZone.Kind.Metal) clip = stepMetal;
-        if (surface != null && surface.kind == SurfaceZone.Kind.Water) clip = stepWater;
+        if (OnMetal) clip = stepMetal;
+        if (InWater) clip = stepWater;
         if (clip != null) audioSource.PlayOneShot(clip, volume);
         SpawnPulse();
     }
@@ -125,16 +133,9 @@ public class PlayerController : MonoBehaviour
     void SpawnPulse()
     {
         if (pulseSprite == null) return;
-        var go = new GameObject("EchoPulse");
-        go.transform.position = transform.position;
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = pulseSprite;
-        sr.sharedMaterial = noiseRing.sharedMaterial;
-        sr.sortingOrder = 5;
         Color c = RingColor();
         c.a = Noise >= hearMin ? 0.8f : 0.25f;
-        sr.color = c;
-        go.AddComponent<EchoPulse>().maxSize = Mathf.Max(0.5f, HearRadius * 2f);
+        EchoPulse.Spawn(transform.position, pulseSprite, noiseRing.sharedMaterial, c, Mathf.Max(0.5f, HearRadius * 2f));
     }
 
     void Bob()
@@ -149,6 +150,7 @@ public class PlayerController : MonoBehaviour
         Vector3 mouse = cam.ScreenToWorldPoint(Input.mousePosition);
         Vector2 dir = mouse - transform.position;
         if (dir.sqrMagnitude < 0.01f) return;
+        AimDirection = dir.normalized;
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
         body.rotation = Quaternion.Euler(0, 0, angle);
         flashlight.rotation = Quaternion.Euler(0, 0, angle - 90f);
