@@ -1,0 +1,256 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+// Сюжет: вступительная и финальная кат-сцены, реплики по рации во время игры и записки.
+// Все тексты собраны здесь, чтобы их было удобно править в одном месте.
+public class StoryDirector : MonoBehaviour
+{
+    public static StoryDirector Instance { get; private set; }
+
+    public int NotesRead { get; private set; }
+    public int NotesTotal { get { return notes.Count; } }
+    public bool InCutscene { get; private set; }
+
+    static readonly string[,] noteTexts =
+    {
+        {
+            "Журнал бригады Карпова. Лист 1",
+            "03:40. Свет моргнул, из тоннеля пошли щелчки. Карпов сказал, что это крысы. Крысы так не щёлкают. " +
+            "Одну я разглядел под лампой: глаз у неё нет совсем."
+        },
+        {
+            "Журнал бригады Карпова. Лист 2",
+            "Они нас не видят. Миша стоял у колонны в двух шагах от твари, и она прошла мимо. " +
+            "Потом он побежал через машинный зал по железу. Больше я его не видел.\n\n" +
+            "По металлу не ходить. Если надо, то только крадучись."
+        },
+        {
+            "Журнал бригады Карпова. Лист 3",
+            "Ракетница их глушит, проверил сам: попал, и тварь легла секунд на пять. Но на выстрел сбегаются остальные.\n\n" +
+            "Горящая ракета на полу тянет их к себе, пока не погаснет. Так я и проскочил к турникетам. " +
+            "Кто читает: бросай огонь подальше от себя."
+        }
+    };
+
+    readonly HashSet<string> said = new HashSet<string>();
+    readonly List<StoryNote> notes = new List<StoryNote>();
+    GameManager gm;
+    DialogueUI ui;
+    StoryNote openNote;
+    int openedFrame;
+    int closedFrame = -1;
+    Transform lobby;
+
+    void Awake()
+    {
+        Instance = this;
+        gm = GetComponent<GameManager>();
+        ui = gameObject.AddComponent<DialogueUI>();
+    }
+
+    void OnEnable()
+    {
+        EnemyAI.HuntStarted += OnHunt;
+        EnemyAI.StunnedByFlare += OnStun;
+        FlareGun.Fired += OnFired;
+    }
+
+    void OnDisable()
+    {
+        EnemyAI.HuntStarted -= OnHunt;
+        EnemyAI.StunnedByFlare -= OnStun;
+        FlareGun.Fired -= OnFired;
+    }
+
+    void Start()
+    {
+        var turnstile = GameObject.Find("Turnstile_1");
+        if (turnstile != null) lobby = turnstile.transform;
+        CreateNotes();
+    }
+
+    // Записками становятся бумажки, которые уже лежат на уровне как декор (paper_1, paper_2, paper_3).
+    // Порядок - слева направо, от платформы к вестибюлю, чтобы история читалась по пути.
+    void CreateNotes()
+    {
+        var papers = new List<SpriteRenderer>();
+        var used = new HashSet<string>();
+        foreach (var sr in FindObjectsOfType<SpriteRenderer>())
+        {
+            string n = sr.gameObject.name;
+            if (n.StartsWith("paper_") && used.Add(n)) papers.Add(sr);
+        }
+        papers.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
+
+        for (int i = 0; i < papers.Count && i < noteTexts.GetLength(0); i++)
+        {
+            var note = papers[i].gameObject.AddComponent<StoryNote>();
+            note.Init(noteTexts[i, 0], noteTexts[i, 1]);
+            notes.Add(note);
+        }
+    }
+
+    void Update()
+    {
+        if (InCutscene && Input.GetKeyDown(KeyCode.Escape)) ui.Skip = true;
+
+        if (openNote != null)
+        {
+            bool close = Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space);
+            if (close && Time.frameCount != openedFrame) CloseNote();
+            return;
+        }
+
+        if (!gm.IsPlaying) return;
+        var player = gm.player;
+        if (player.OnMetal) Once("metal", DialogueUI.Sedov, "Металл гремит под ногами. Тут только крадучись.");
+        if (player.InWater) Once("water", DialogueUI.Sedov, "В воде шагов почти не слышно. Зато ноги вязнут.");
+        if (gm.Air < 30f) Once("air", DialogueUI.Nina, "По датчику воздуха у тебя на полминуты. Поторопись.");
+        if (lobby != null && Vector2.Distance(player.transform.position, lobby.position) < 2.2f)
+            Once("lobby", DialogueUI.Nina, "Вижу тебя на камере вестибюля. За турникетами лестница, ты почти дошёл.");
+    }
+
+    void Once(string key, string who, string text)
+    {
+        if (said.Add(key)) ui.Radio(new DialogueUI.Line(who, text));
+    }
+
+    // ---------- События игры ----------
+
+    void OnHunt(EnemyAI enemy)
+    {
+        Once("hunt", DialogueUI.Nina, "Это щелчки, как на записи Карпова! Не беги, оно быстрее тебя.");
+    }
+
+    void OnStun(EnemyAI enemy)
+    {
+        Once("stun", DialogueUI.Nina, "Попал? Уходи, пока оно не очнулось.");
+    }
+
+    void OnFired()
+    {
+        Once("shot", DialogueUI.Sedov, "Ну всё, теперь меня слышала вся станция.");
+    }
+
+    public void OnCrate()
+    {
+        Once("crate", DialogueUI.Sedov, "Баллон с воздухом. Ещё немного протяну.");
+    }
+
+    public void OnDamage(int healthLeft)
+    {
+        if (healthLeft > 0) Once("hurt", DialogueUI.Sedov, "Задело. Второй раз может так не повезти.");
+    }
+
+    public void OnLose()
+    {
+        ui.ClearRadio();
+        ui.Radio(new DialogueUI.Line(DialogueUI.Nina, "Седов? Седов, приём..."));
+    }
+
+    // ---------- Записки ----------
+
+    public void OpenNote(StoryNote note)
+    {
+        if (openNote != null || Time.frameCount == closedFrame) return; // E, которым закрыли записку, не должно открыть её снова
+        openNote = note;
+        openedFrame = Time.frameCount;
+        if (!note.WasRead) NotesRead++;
+        note.MarkRead();
+        ui.ShowNote(note.Title, note.Text);
+        gm.BeginReading();
+    }
+
+    void CloseNote()
+    {
+        openNote = null;
+        closedFrame = Time.frameCount;
+        ui.HideNote();
+        gm.EndReading();
+        if (NotesRead == 3) Once("notes", DialogueUI.Sedov, "Карпов всё записал. Ракету надо бросать подальше от себя.");
+    }
+
+    // ---------- Кат-сцены ----------
+
+    public void PlayIntro(System.Action done)
+    {
+        StartCoroutine(Intro(done));
+    }
+
+    public void PlayOutro(System.Action done)
+    {
+        StartCoroutine(Outro(done));
+    }
+
+    IEnumerator Intro(System.Action done)
+    {
+        InCutscene = true;
+        ui.Skip = false;
+        ui.SetLetterbox(true);
+        var cam = gm.cameraFollow;
+        yield return null; // Пробел, которым начали игру, не должен сразу пролистать надпись
+
+        yield return ui.Caption("Станция «Эхо». 04:12", 1.2f);
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Седов, приём. Это диспетчерская. Слышишь меня?"));
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Sedov, "Слышу. Вход засыпало, я на платформе."));
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Вентиляция на «Эхе» стоит. В баллоне у тебя минуты на полторы, а выход один: лестница в вестибюле."));
+
+        // Камера на секунду уходит к спящему существу, чтобы игрок увидел угрозу до начала игры.
+        EnemyAI sleeper = NearestSleeper();
+        if (cam != null && sleeper != null && !ui.Skip) cam.target = sleeper.transform;
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Вчера туда спускалась бригада Карпова. Связь пропала, на последней записи одни щелчки."));
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Sedov, "В коридоре кто-то лежит. Не шевелится."));
+        if (cam != null) cam.target = gm.player.transform;
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Не буди. В аварийном ящике ракетница на два заряда, возьми. И иди тихо."));
+
+        ui.SetLetterbox(false);
+        ui.Skip = false;
+        InCutscene = false;
+        done();
+    }
+
+    IEnumerator Outro(System.Action done)
+    {
+        InCutscene = true;
+        ui.Skip = false;
+        ui.ClearRadio();
+        ui.SetLetterbox(true);
+
+        string notesLine = NotesRead == NotesTotal && NotesTotal > 0
+            ? "Нашёл журнал бригады Карпова. Он знал, как с ними справиться, но не успел."
+            : NotesRead > 0
+                ? "Внизу остались записки бригады Карпова. Прочитал не все."
+                : "Их там несколько. Карпова я не нашёл.";
+
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Седов? Слышу тебя без помех. Ты наверху?"));
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Sedov, "Наверху. Дышу."));
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Sedov, notesLine));
+        yield return ui.Say(new DialogueUI.Line(DialogueUI.Nina, "Утром спустимся вместе. Отдыхай."));
+
+        ui.Skip = false;
+        yield return ui.FadeTo(1f, 0.8f);
+        ui.SetLetterbox(false);
+        done();
+        yield return ui.FadeTo(0f, 0.8f);
+        InCutscene = false;
+    }
+
+    EnemyAI NearestSleeper()
+    {
+        EnemyAI best = null;
+        float bestDist = float.MaxValue;
+        Vector2 from = gm.player.transform.position;
+        foreach (var enemy in EnemyAI.All)
+        {
+            if (!enemy.IsSleeper) continue;
+            float dist = ((Vector2)enemy.transform.position - from).sqrMagnitude;
+            if (dist < bestDist)
+            {
+                best = enemy;
+                bestDist = dist;
+            }
+        }
+        return best;
+    }
+}
