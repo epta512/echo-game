@@ -26,7 +26,12 @@ public class FlareGun : MonoBehaviour
     {
         if (!player.canMove || Time.timeScale == 0f) return;
         if (!Input.GetMouseButtonDown(1) && !Input.GetKeyDown(KeyCode.F)) return;
-        if (Time.time < nextShot) return;
+        TryFire(player.AimDirection);
+    }
+
+    public void TryFire(Vector2 dir)
+    {
+        if (!player.canMove || Time.timeScale == 0f || Time.time < nextShot || dir.sqrMagnitude < 0.001f) return;
 
         if (ammo <= 0)
         {
@@ -35,16 +40,15 @@ public class FlareGun : MonoBehaviour
             Play("dry_click", 0.7f);
             return;
         }
-        Fire();
+        Fire(dir.normalized);
     }
 
-    void Fire()
+    void Fire(Vector2 dir)
     {
         ammo--;
         Shots++;
         nextShot = Time.time + cooldown;
 
-        Vector2 dir = player.AimDirection;
         Vector3 muzzle = transform.position + (Vector3)(dir * 0.3f);
         Flare.Launch(muzzle, dir);
         player.AddNoise(shotNoise);

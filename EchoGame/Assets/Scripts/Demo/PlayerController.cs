@@ -67,6 +67,16 @@ public class PlayerController : MonoBehaviour
         bool sneak = Input.GetKey(KeyCode.C) || Input.GetKey(KeyCode.LeftControl);
         bool run = Input.GetKey(KeyCode.LeftShift);
 
+        MovePlayer(input, sneak, run, Time.deltaTime);
+        Footsteps();
+        Aim();
+        UpdateRing();
+        Bob();
+    }
+
+    public void MovePlayer(Vector2 direction, bool sneak, bool run, float dt)
+    {
+        input = direction.normalized;
         float noiseRate = 0f;
         if (input == Vector2.zero)
         {
@@ -99,14 +109,9 @@ public class PlayerController : MonoBehaviour
             speed *= 0.75f;
         }
 
-        Noise += noiseRate * mult * Time.deltaTime;
-        Noise -= noiseDecay * Time.deltaTime;
+        Noise += noiseRate * mult * dt;
+        Noise -= noiseDecay * dt;
         Noise = Mathf.Clamp(Noise, 0f, 100f);
-
-        Footsteps();
-        Aim();
-        UpdateRing();
-        Bob();
     }
 
     void FixedUpdate()

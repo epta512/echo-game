@@ -1,0 +1,5 @@
+{
+    "name": "Echo.Tests",
+    "references": ["Echo.Runtime", "UnityEngine.UI"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

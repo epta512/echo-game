@@ -162,8 +162,9 @@ public class StoryDirector : MonoBehaviour
         gm.BeginReading();
     }
 
-    void CloseNote()
+    public void CloseNote()
     {
+        if (openNote == null) return;
         openNote = null;
         closedFrame = Time.frameCount;
         ui.HideNote();

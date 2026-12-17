@@ -151,7 +151,7 @@ public class GameManager : MonoBehaviour
         story.PlayIntro(StartGame);
     }
 
-    void StartGame()
+    public void StartGame()
     {
         gameState = GameState.Playing;
         player.canMove = true;

@@ -1,0 +1,100 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+public class Mechanics
+{
+    GameManager game;
+    PlayerController player;
+    EnemyAI enemy;
+
+    [UnitySetUp]
+    public IEnumerator Load()
+    {
+        Time.timeScale = 1;
+        yield return SceneManager.LoadSceneAsync("Demo");
+        yield return null;
+        game = GameManager.Instance;
+        game.startPanel.SetActive(false);
+        game.StartGame();
+        player = game.player;
+        enemy = EnemyAI.All.Find(e => e.IsSleeper);
+    }
+
+    [TearDown]
+    public void RestoreTime() => Time.timeScale = 1;
+
+    [Test]
+    public void FootstepsAccumulateNoiseAndSneakingLetsItDecay()
+    {
+        player.MovePlayer(Vector2.right, false, false, 1);
+        float walk = player.Noise;
+        Assert.Greater(walk, 0);
+        player.MovePlayer(Vector2.right, false, true, 1);
+        Assert.Greater(player.Noise, 2 * walk);
+        float run = player.Noise;
+        player.MovePlayer(Vector2.right, true, false, 1);
+        Assert.Less(player.Noise, run);
+    }
+
+    [UnityTest]
+    public IEnumerator HearingDependsOnDistance()
+    {
+        player.AddNoise(80);
+        yield return null;
+        Assert.AreEqual(EnemyAI.State.Sleep, enemy.state);
+        enemy.GetComponent<Rigidbody2D>().position = player.transform.position + Vector3.right;
+        yield return new WaitForFixedUpdate();
+        yield return null;
+        Assert.AreEqual(EnemyAI.State.Listen, enemy.state);
+    }
+
+    [Test]
+    public void FireSpendsOneRoundAndMakesNoise()
+    {
+        var gun = player.GetComponent<FlareGun>();
+        int before = gun.ammo;
+        gun.TryFire(Vector2.right);
+        gun.TryFire(Vector2.right);
+        Assert.AreEqual(gun.shotNoise, player.Noise);
+        Assert.AreEqual(before - 1, gun.ammo);
+        Assert.IsNotNull(Object.FindObjectOfType<Flare>());
+    }
+
+    [UnityTest]
+    public IEnumerator StunBlocksHearing()
+    {
+        enemy.GetComponent<Rigidbody2D>().position = player.transform.position + Vector3.right;
+        player.AddNoise(100);
+        enemy.Stun(5);
+        yield return new WaitForSeconds(1.3f);
+        Assert.IsTrue(enemy.IsStunned);
+        Assert.IsFalse(enemy.IsHuntingPlayer);
+        Assert.Zero(game.wakeups);
+    }
+
+    [UnityTest]
+    public IEnumerator ReadingFreezesLevelAndCountsOnlyOnce()
+    {
+        var story = StoryDirector.Instance;
+        var ui = game.GetComponent<DialogueUI>();
+        var paper = Object.FindObjectOfType<StoryNote>();
+        Assert.AreEqual(3, story.NotesTotal);
+        story.OpenNote(paper);
+        float air = game.Air;
+        yield return null;
+        Assert.IsTrue(ui.NoteOpen);
+        Assert.IsFalse(player.canMove);
+        Assert.AreEqual(air, game.Air);
+        story.CloseNote();
+        Assert.IsFalse(ui.NoteOpen);
+        Assert.IsTrue(player.canMove);
+        Assert.AreEqual(1f, Time.timeScale);
+        yield return null;
+        story.OpenNote(paper);
+        Assert.AreEqual(1, story.NotesRead);
+        story.CloseNote();
+    }
+}
