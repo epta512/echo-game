@@ -127,4 +127,16 @@ public class Mechanics
         Assert.IsTrue(enemy.IsStunned);
         Assert.IsNotNull(NoiseEmitter.Nearest(enemy.transform.position));
     }
+
+    [UnityTest]
+    public IEnumerator PickupIsConsumedOnceAndRespectsCapacity()
+    {
+        var gun = player.GetComponent<FlareGun>();
+        var pickup = Object.FindObjectOfType<AmmoPickup>();
+        player.GetComponent<Rigidbody2D>().position = pickup.transform.position;
+        yield return new WaitForSeconds(0.15f);
+        Assert.IsTrue(pickup == null);
+        Assert.AreEqual(FlareGun.Capacity, gun.ammo);
+        Assert.IsFalse(gun.Collect());
+    }
 }

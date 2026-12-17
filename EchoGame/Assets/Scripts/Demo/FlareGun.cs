@@ -15,16 +15,27 @@ public class FlareGun : MonoBehaviour
     PlayerController player;
     AudioSource audioSource;
     float nextShot;
+    Vector3 restPosition;
+    float reloadAt;
+    bool reloading;
+    public const int Capacity = 3;
 
     void Awake()
     {
         player = GetComponent<PlayerController>();
+        restPosition = player.body.localPosition;
         audioSource = GetComponent<AudioSource>();
     }
 
     void Update()
     {
         if (!player.canMove || Time.timeScale == 0f) return;
+        if (reloading && Time.time >= reloadAt)
+        {
+            reloading = false;
+            if (ammo > 0) Play("reload", 0.65f);
+        }
+        player.body.localPosition = Vector3.MoveTowards(player.body.localPosition, restPosition, Time.deltaTime * 0.55f);
         if (!Input.GetMouseButtonDown(1) && !Input.GetKeyDown(KeyCode.F)) return;
         TryFire(player.AimDirection);
     }
@@ -50,6 +61,9 @@ public class FlareGun : MonoBehaviour
         nextShot = Time.time + cooldown;
 
         Vector3 muzzle = transform.position + (Vector3)(dir * 0.3f);
+        player.body.localPosition = restPosition - (Vector3)dir * 0.105f;
+        reloadAt = Time.time + 0.34f;
+        reloading = true;
         Flare.Launch(transform.position, dir);
         player.AddNoise(shotNoise);
 
@@ -61,6 +75,15 @@ public class FlareGun : MonoBehaviour
         var cameraFollow = GameManager.Instance.cameraFollow;
         if (cameraFollow != null) cameraFollow.Shake(0.15f);
         if (Fired != null) Fired();
+    }
+
+    public bool Collect()
+    {
+        if (ammo >= Capacity || !GameManager.Instance.IsPlaying) return false;
+        ammo++;
+        Play("reload", 0.65f);
+        GameManager.Instance.ShowMessage("Сигнальная ракета  +1", 2);
+        return true;
     }
 
     void Play(string clipName, float volume)

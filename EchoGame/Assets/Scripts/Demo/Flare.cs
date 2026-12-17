@@ -44,6 +44,16 @@ public class Flare : MonoBehaviour
         sr.sharedMaterial = EchoAssets.FxMaterial;
         sr.sortingOrder = 6;
 
+        var trail = gameObject.AddComponent<TrailRenderer>();
+        trail.sharedMaterial = EchoAssets.FxMaterial;
+        trail.sortingOrder = 5;
+        trail.time = 0.17f;
+        trail.startWidth = 0.09f;
+        trail.endWidth = 0;
+        trail.minVertexDistance = 0.035f;
+        trail.startColor = new Color(1, 0.83f, 0.48f);
+        trail.endColor = new Color(1, 0.12f, 0.04f, 0);
+
         glow = EchoAssets.CreateLight(transform.position, flameColor, 1.4f, 1.6f, transform);
 
         emitter = gameObject.AddComponent<NoiseEmitter>();

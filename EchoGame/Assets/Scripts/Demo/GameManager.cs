@@ -99,6 +99,8 @@ public class GameManager : MonoBehaviour
         messageText.text = "";
         hud = airText.transform.parent.parent.gameObject;
         BuildExtraHud();
+        AmmoPickup.Place(new Vector2(16.8f, 10.4f));
+        AmmoPickup.Place(new Vector2(16.8f, 3.2f));
         endStats.rectTransform.sizeDelta = new Vector2(800, 150);
         endStats.fontSize = 20;
         endPanel.transform.Find("Card").GetComponent<RectTransform>().sizeDelta = new Vector2(660, 160);
@@ -256,7 +258,7 @@ public class GameManager : MonoBehaviour
         if (flareText != null && flareGun.ammo != shownFlares)
         {
             shownFlares = flareGun.ammo;
-            flareText.text = "x " + flareGun.ammo;
+            flareText.text = flareGun.ammo + " / " + FlareGun.Capacity;
             flareText.color = flareGun.ammo > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
         }
         if (notesText != null && story.NotesTotal > 0 && story.NotesRead != shownNotes)
