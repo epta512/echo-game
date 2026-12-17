@@ -47,6 +47,7 @@ public class DialogueUI : MonoBehaviour
     {
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
+        audioSource.ignoreListenerPause = true;
         BuildCanvas();
     }
 
@@ -99,7 +100,7 @@ public class DialogueUI : MonoBehaviour
         ShowSpeaker(line);
         yield return null; // нажатие, которое запустило сцену, не должно пролистать реплику
         yield return Type(bodyText, line.text, CharDelay);
-        if (DemoRoute.Enabled) yield return new WaitForSecondsRealtime(1.35f);
+        if (DemoRoute.Enabled && !Skip) yield return new WaitForSecondsRealtime(1.35f);
         else while (!Skip && !AdvancePressed()) yield return null;
         subtitleBox.SetActive(false);
     }
@@ -214,7 +215,7 @@ public class DialogueUI : MonoBehaviour
         fade.raycastTarget = false;
 
         // Субтитры: плашка внизу по центру, имя говорящего и текст.
-        var box = Box(root, "Subtitles", round, new Color(0.03f, 0.03f, 0.05f, 0.82f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 100f), new Vector2(760f, 104f));
+        var box = Box(root, "Subtitles", round, new Color(0.03f, 0.03f, 0.05f, 0.82f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 100f), new Vector2(780f, 122f));
         subtitleBox = box.gameObject;
         speakerText = Label(box, "Speaker", EchoAssets.TitleFont, 17, TextAnchor.UpperLeft, ninaColor);
         Place(speakerText.rectTransform, new Vector2(24f, -12f), new Vector2(-24f, -12f), 24f);

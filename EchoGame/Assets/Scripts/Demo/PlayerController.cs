@@ -44,6 +44,15 @@ public class PlayerController : MonoBehaviour
     SurfaceZone surface;
     Vector3 bodyScale;
     float bobTime;
+    SpriteRenderer bodyRenderer;
+    Color bodyColor;
+    float hitTime;
+
+    public void Hit()
+    {
+        hitTime = 0.55f;
+        Spark.Burst(transform.position, 10, new Color(1, 0.28f, 0.16f), 1.7f);
+    }
 
     void Awake()
     {
@@ -51,6 +60,8 @@ public class PlayerController : MonoBehaviour
         audioSource = GetComponent<AudioSource>();
         cam = Camera.main;
         bodyScale = body.localScale;
+        bodyRenderer = body.GetComponent<SpriteRenderer>();
+        bodyColor = bodyRenderer.color;
         Move = MoveMode.Idle;
         AimDirection = Vector2.right;
     }
@@ -150,6 +161,12 @@ public class PlayerController : MonoBehaviour
 
     void Bob()
     {
+        if (hitTime > 0)
+        {
+            hitTime = Mathf.Max(0, hitTime - Time.deltaTime);
+            float strength = Mathf.Clamp01(hitTime * 2) * Mathf.Abs(Mathf.Sin(hitTime * 21));
+            bodyRenderer.color = Color.Lerp(bodyColor, new Color(1, 0.1f, 0.03f), strength);
+        }
         if (speed > 0f) bobTime += Time.deltaTime * speed * 9f;
         float k = 1f + Mathf.Sin(bobTime) * 0.04f;
         body.localScale = new Vector3(bodyScale.x * k, bodyScale.y * k, bodyScale.z);

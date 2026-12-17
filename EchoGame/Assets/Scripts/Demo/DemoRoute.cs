@@ -23,7 +23,12 @@ public class DemoRoute : MonoBehaviour
             yield return new WaitForSecondsRealtime(Film ? 9 : 1);
             Snap("menu");
             yield return null;
-            game.SelectLevel(Flag("-depot") ? 2 : Flag("-tunnel") ? 1 : 0);
+            if (Flag("-depot") || Flag("-tunnel") || Film)
+            {
+                game.SelectLevel(Flag("-depot") ? 2 : Flag("-tunnel") ? 1 : 0);
+                yield break;
+            }
+            game.StartIntro();
         }
         if (!Film) GetComponent<DialogueUI>().Skip = true;
         yield return new WaitUntil(() => game.IsPlaying);
@@ -63,7 +68,17 @@ public class DemoRoute : MonoBehaviour
         game.SetPause(true);
         yield return new WaitForSecondsRealtime(0.3f);
         Snap("pause");
-        yield return new WaitForSecondsRealtime(Film ? 7 : 0.3f);
+        if (Film)
+        {
+            yield return new WaitForSecondsRealtime(1.5f);
+            var menu = GetComponent<EchoMenu>();
+            menu.ShowSettings();
+            game.ChangeVolume(-0.1f);
+            yield return new WaitForSecondsRealtime(3);
+            game.ChangeVolume(0.1f);
+            menu.CloseSettings();
+        }
+        yield return new WaitForSecondsRealtime(Film ? 2.5f : 0.3f);
         game.SetPause(false);
         yield return Walk(21.3f, 8.15f);
         FireAt(24, 11);

@@ -49,7 +49,7 @@ public class GameManager : MonoBehaviour
     float playTime;
     float messageTimer;
     float flash;
-    Text startHint;
+    EchoMenu menu;
     GameObject hud;
     int health;
     int damage;
@@ -87,20 +87,18 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
+        AudioListener.pause = false;
         Time.timeScale = 1;
         if (DemoRoute.Enabled) gameObject.AddComponent<DemoRoute>();
         air = startAir;
         health = maxHealth;
         gameState = GameState.Start;
         hasPrototype = Application.CanStreamedLevelBeLoaded("Prototype");
-        SetPanelText(startPanel, "StartHint", hasPrototype ? "Пробел - начать     P - прототип механики     Esc - выход" : "Пробел - начать     Esc - выход");
-        SetPanelText(startPanel, "Authors", "Тураев А. А. - гейм-дизайн     Егоров А. С. - программирование\nБахуринская В. В. - звук     Есютина Я. О. - графика");
-        startPanel.transform.Find("Subtitle").GetComponent<Text>().text =
-            "1   Станция        2   Тоннель        3   Депо        Enter   Продолжить";
+        menu = gameObject.AddComponent<EchoMenu>();
+        menu.Build(this);
         UpdatePauseHint();
-        SetDeepText(startPanel.transform, "Label_E", "ящик или записка");
-        SetDeepText(startPanel.transform, "Label_МЫШЬ", "фонарик, ПКМ - ракетница");
-        startHint = startPanel.transform.Find("StartHint").GetComponent<Text>();
+        if (!DemoRoute.Enabled && PlayerPrefs.HasKey("echo.full"))
+            Screen.fullScreen = PlayerPrefs.GetInt("echo.full") != 0;
         startPanel.SetActive(true);
         pausePanel.SetActive(false);
         endPanel.SetActive(false);
@@ -128,6 +126,13 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
+        if (menu.ShowingSettings)
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) menu.CloseSettings();
+            if (Input.GetKeyDown(KeyCode.Minus)) ChangeVolume(-0.1f);
+            if (Input.GetKeyDown(KeyCode.Equals)) ChangeVolume(0.1f);
+            return;
+        }
         switch (gameState)
         {
             case GameState.Start:
@@ -164,9 +169,6 @@ public class GameManager : MonoBehaviour
         }
 
         if (hud.activeSelf != IsPlaying) hud.SetActive(IsPlaying);
-        if (gameState == GameState.Start)
-            startHint.color = new Color(0.95f, 0.78f, 0.42f, 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 3f));
-
         if (messageTimer > 0f)
         {
             messageTimer -= Time.deltaTime;
@@ -179,17 +181,41 @@ public class GameManager : MonoBehaviour
     public void SelectLevel(int index)
     {
         if (!InMenu || index < 0 || index >= Locations.Length) return;
-        if (index == Level) StartIntro();
-        else Load(index, true);
+        Load(index, true);
     }
 
     public void Menu() => Load(0, false);
 
     void Load(int index, bool play)
     {
+        AudioListener.pause = false;
         Time.timeScale = 1;
+        gameState = GameState.Cutscene;
+        player.canMove = false;
+        StartCoroutine(LoadScene(index, play));
+    }
+
+    IEnumerator LoadScene(int index, bool play)
+    {
         autoStart = play;
-        SceneManager.LoadScene(index);
+        string title = play ? Locations[index] : "Главное меню";
+        var ui = GetComponent<DialogueUI>();
+        ui.ClearRadio();
+        ui.SetLetterbox(false);
+        yield return ui.FadeTo(1, 0.18f);
+        menu.Loading(title, 0);
+        yield return ui.FadeTo(0, 0.18f);
+        var operation = SceneManager.LoadSceneAsync(index);
+        operation.allowSceneActivation = false;
+        float elapsed = 0;
+        while (operation.progress < 0.9f || elapsed < 0.85f)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            menu.Loading(title, Mathf.Min(elapsed / 0.85f, operation.progress / 0.9f));
+            yield return null;
+        }
+        yield return ui.FadeTo(1, 0.2f);
+        operation.allowSceneActivation = true;
     }
 
     public void StartIntro()
@@ -225,6 +251,7 @@ public class GameManager : MonoBehaviour
         player.canMove = !paused;
         gameState = paused ? GameState.Paused : GameState.Playing;
         pausePanel.SetActive(paused);
+        AudioListener.pause = paused;
         Time.timeScale = paused ? 0f : 1f;
     }
 
@@ -243,10 +270,11 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
     }
 
-    void ChangeVolume(float delta)
+    public void ChangeVolume(float delta)
     {
         AudioListener.volume = Mathf.Clamp01(Mathf.Round((AudioListener.volume + delta) * 10f) / 10f);
-        PlayerPrefs.SetFloat("volume", AudioListener.volume);
+        if (!DemoRoute.Enabled) PlayerPrefs.SetFloat("volume", AudioListener.volume);
+        menu.Refresh();
         UpdatePauseHint();
     }
 
@@ -369,6 +397,7 @@ public class GameManager : MonoBehaviour
         damage++;
         if (hurtClip != null) audioSource.PlayOneShot(hurtClip);
         player.ResetNoise();
+        player.Hit();
         flash = 0.6f;
         if (cameraFollow != null) cameraFollow.Shake(0.25f);
         if (health <= 0) EndGame(false, "Тебя услышали");
@@ -404,13 +433,6 @@ public class GameManager : MonoBehaviour
     {
         Transform child = panel.transform.Find(childName);
         if (child != null) child.GetComponent<Text>().text = text;
-    }
-
-    // Ищет текст по имени во всех вложенных объектах панели (подписи клавиш в меню лежат глубоко).
-    static void SetDeepText(Transform root, string childName, string text)
-    {
-        foreach (var label in root.GetComponentsInChildren<Text>(true))
-            if (label.gameObject.name == childName) label.text = text;
     }
 
     public void ShowMessage(string text, float time)

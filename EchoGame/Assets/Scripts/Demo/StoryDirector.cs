@@ -201,6 +201,7 @@ public class StoryDirector : MonoBehaviour
         ui.Skip = false;
         ui.SetLetterbox(true);
         var cam = gm.cameraFollow;
+        yield return ui.FadeTo(0, 0.3f);
         yield return null; // Пробел, которым начали игру, не должен сразу пролистать надпись
 
         if (gm.Level > 0)
