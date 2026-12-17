@@ -1,9 +1,15 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
 public class EnemyAI : MonoBehaviour
 {
     public enum State { Sleep, Patrol, Listen, Hunt, Return, Stunned }
+
+    // Все существа на сцене. Ракета и эффекты берут их отсюда, а не ищут через FindObjectsOfType.
+    public static readonly List<EnemyAI> All = new List<EnemyAI>();
+    public static event System.Action<EnemyAI> HuntStarted;
+    public static event System.Action<EnemyAI> StunnedByFlare;
 
     public State state;
     public Transform[] patrolPoints;
@@ -26,24 +32,45 @@ public class EnemyAI : MonoBehaviour
     public AudioClip roarClip;
     public AudioClip clickClip;
 
+    public bool IsSleeper { get { return startState == State.Sleep; } }
+    public bool IsHuntingPlayer { get { return state == State.Hunt && chasingPlayer; } }
+    public bool IsStunned { get { return state == State.Stunned; } }
+
     PlayerController player;
     Rigidbody2D rb;
     AudioSource audioSource;
+    SpriteRenderer bodyRenderer;
+    Color bodyColor = Color.white;
     Vector2 home;
     Vector2 lastHeardPos;
     float lastHeardTime = -100f;
+    bool chasingPlayer;
     float timer;
     float clickTimer;
     float calmUntil;
     int pointIndex;
+    int wallMask;
     State startState;
     Vector3 bodyScale;
+
+    void OnEnable()
+    {
+        All.Add(this);
+    }
+
+    void OnDisable()
+    {
+        All.Remove(this);
+    }
 
     void Start()
     {
         player = FindObjectOfType<PlayerController>();
         rb = GetComponent<Rigidbody2D>();
         audioSource = GetComponent<AudioSource>();
+        bodyRenderer = body.GetComponent<SpriteRenderer>();
+        if (bodyRenderer != null) bodyColor = bodyRenderer.color;
+        wallMask = LayerMask.GetMask("Default"); // раньше считалось на каждом шаге физики
         home = transform.position;
         bodyScale = body.localScale;
         startState = patrolPoints != null && patrolPoints.Length > 0 ? State.Patrol : State.Sleep;
@@ -52,12 +79,30 @@ public class EnemyAI : MonoBehaviour
 
     void Update()
     {
-        float dist = Vector2.Distance(transform.position, player.transform.position);
-        bool hears = state != State.Stunned && player.Noise >= player.hearMin && dist < player.HearRadius;
-        if (hears)
+        Vector2 pos = transform.position;
+        Vector2 toPlayer = (Vector2)player.transform.position - pos;
+        float radius = player.HearRadius;
+        bool hearsPlayer = state != State.Stunned && player.Noise >= player.hearMin && toPlayer.sqrMagnitude < radius * radius;
+        bool hears = hearsPlayer;
+
+        if (hearsPlayer)
         {
             lastHeardTime = Time.time;
             lastHeardPos = player.transform.position;
+            if (!chasingPlayer && state == State.Hunt) AnnounceHunt();
+            chasingPlayer = true;
+        }
+        else if (state != State.Stunned)
+        {
+            // Игрока не слышно, но рядом может гореть ракета: существо идёт на её звук.
+            NoiseEmitter lure = NoiseEmitter.Nearest(pos);
+            if (lure != null)
+            {
+                hears = true;
+                lastHeardTime = Time.time;
+                lastHeardPos = lure.transform.position;
+                chasingPlayer = false;
+            }
         }
 
         switch (state)
@@ -115,9 +160,17 @@ public class EnemyAI : MonoBehaviour
 
     void UpdateLook()
     {
-        float speed = state == State.Hunt ? 14f : 3f;
+        bool stunned = state == State.Stunned;
+        float speed = state == State.Hunt ? 14f : stunned ? 1.5f : 3f;
         float k = 1f + Mathf.Sin(Time.time * speed) * (state == State.Hunt ? 0.08f : 0.03f);
         body.localScale = new Vector3(bodyScale.x * k, bodyScale.y * k, bodyScale.z);
+
+        // Оглушённое существо бледнеет, чтобы игрок видел: сейчас оно не слышит.
+        if (bodyRenderer != null)
+        {
+            Color target = stunned ? new Color(0.55f, 0.62f, 0.8f, bodyColor.a) : bodyColor;
+            bodyRenderer.color = Color.Lerp(bodyRenderer.color, target, Time.deltaTime * 6f);
+        }
 
         if (alertIcon == null) return;
         alertIcon.enabled = state == State.Listen || state == State.Hunt;
@@ -129,8 +182,24 @@ public class EnemyAI : MonoBehaviour
     void StartHunt()
     {
         state = State.Hunt;
-        GameManager.Instance.wakeups++;
         if (roarClip != null) audioSource.PlayOneShot(roarClip, 0.8f);
+        if (chasingPlayer) AnnounceHunt();
+    }
+
+    // Охота на игрока попадает в статистику и в сюжетные реплики. Охота на ракету - нет.
+    void AnnounceHunt()
+    {
+        GameManager.Instance.wakeups++;
+        if (HuntStarted != null) HuntStarted(this);
+    }
+
+    public void Stun(float seconds)
+    {
+        state = State.Stunned;
+        timer = seconds;
+        chasingPlayer = false;
+        rb.velocity = Vector2.zero;
+        if (StunnedByFlare != null) StunnedByFlare(this);
     }
 
     void FixedUpdate()
@@ -158,7 +227,7 @@ public class EnemyAI : MonoBehaviour
         }
         else if (state == State.Listen)
         {
-            Face((Vector2)player.transform.position - pos);
+            Face(lastHeardPos - pos);
         }
 
         Vector2 dir = target - pos;
@@ -175,14 +244,13 @@ public class EnemyAI : MonoBehaviour
 
     Vector2 AvoidWalls(Vector2 dir)
     {
-        int mask = LayerMask.GetMask("Default");
-        if (!Physics2D.CircleCast(transform.position, 0.15f, dir, 0.4f, mask)) return dir;
+        if (!Physics2D.CircleCast(transform.position, 0.15f, dir, 0.4f, wallMask)) return dir;
 
         float[] angles = { 45f, -45f, 90f, -90f };
         foreach (float a in angles)
         {
             Vector2 d = Quaternion.Euler(0, 0, a) * dir;
-            if (!Physics2D.CircleCast(transform.position, 0.15f, d, 0.4f, mask)) return d;
+            if (!Physics2D.CircleCast(transform.position, 0.15f, d, 0.4f, wallMask)) return d;
         }
         return dir;
     }
@@ -202,6 +270,7 @@ public class EnemyAI : MonoBehaviour
         GameManager.Instance.DamagePlayer();
         state = State.Stunned;
         timer = 3f;
+        chasingPlayer = false;
         rb.velocity = Vector2.zero;
     }
 }
