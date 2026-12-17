@@ -51,6 +51,23 @@ public class DialogueUI : MonoBehaviour
         BuildCanvas();
     }
 
+    // Первый большой текст расширяет буферы uGUI. Делаем это до старта таймера.
+    public void WarmUp()
+    {
+        notePanel.SetActive(true);
+        subtitleBox.SetActive(true);
+        noteTitle.text = speakerText.text = "Журнал бригады Карпова";
+        string alphabet = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя. !?,:«»0123456789";
+        noteBody.text = alphabet + alphabet + alphabet + alphabet;
+        bodyText.text = alphabet + alphabet;
+        Canvas.ForceUpdateCanvases();
+        subtitleBox.SetActive(false);
+        notePanel.SetActive(false);
+        EchoAssets.Clip("radio_beep");
+        EchoAssets.Clip("type_tick");
+        EchoAssets.Clip("paper");
+    }
+
     void Update()
     {
         if (subtitleBox.activeSelf && Time.timeScale == 0) subtitleBox.SetActive(false);
@@ -164,18 +181,21 @@ public class DialogueUI : MonoBehaviour
 
     IEnumerator Type(Text target, string text, float delay)
     {
+        var line = (RevealedText)target;
+        line.Visible = 0;
+        target.text = text;
         for (int i = 1; i <= text.Length; i++)
         {
             while (Time.timeScale == 0) yield return null;
             if (Skip || AdvancePressed())
             {
-                target.text = text;
+                line.Visible = int.MaxValue;
                 yield return null; // чтобы то же нажатие не перелистнуло следующую реплику
                 yield break;
             }
-            target.text = text.Substring(0, i);
+            line.Visible = i;
             if (i % 3 == 0 && text[i - 1] != ' ') Play("type_tick", 0.12f);
-            yield return new WaitForSecondsRealtime(delay);
+            for (float t = 0; t < delay; t += Time.deltaTime) yield return null;
         }
     }
 
@@ -269,7 +289,7 @@ public class DialogueUI : MonoBehaviour
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
-        var text = go.AddComponent<Text>();
+        var text = go.AddComponent<RevealedText>();
         text.font = font;
         text.fontSize = size;
         text.alignment = anchor;

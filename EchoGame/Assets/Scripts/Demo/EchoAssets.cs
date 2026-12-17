@@ -9,14 +9,14 @@ public static class EchoAssets
 {
     const float PixelsPerUnit = 200f;
 
-    static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
+    static readonly Dictionary<(string, float), Sprite> sprites = new Dictionary<(string, float), Sprite>();
     static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
     static Light2D lightTemplate;
     static Font font;
 
     public static Sprite Sprite(string name, float pixelsPerUnit = PixelsPerUnit)
     {
-        string key = name + "@" + pixelsPerUnit;
+        var key = (name, pixelsPerUnit);
         Sprite sprite;
         if (sprites.TryGetValue(key, out sprite) && sprite != null) return sprite;
 

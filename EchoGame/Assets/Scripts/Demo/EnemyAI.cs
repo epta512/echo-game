@@ -50,6 +50,7 @@ public class EnemyAI : MonoBehaviour
     float calmUntil;
     int pointIndex;
     int wallMask;
+    static readonly float[] angles = { 45f, -45f, 90f, -90f };
     State startState;
     Vector3 bodyScale;
 
@@ -248,7 +249,6 @@ public class EnemyAI : MonoBehaviour
     {
         if (!Physics2D.CircleCast(transform.position, 0.15f, dir, 0.4f, wallMask)) return dir;
 
-        float[] angles = { 45f, -45f, 90f, -90f };
         foreach (float a in angles)
         {
             Vector2 d = Quaternion.Euler(0, 0, a) * dir;

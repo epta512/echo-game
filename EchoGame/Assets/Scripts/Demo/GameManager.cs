@@ -62,6 +62,14 @@ public class GameManager : MonoBehaviour
 
     // Последние показанные значения: текст интерфейса меняется, только когда число изменилось,
     // а не каждый кадр (каждая новая строка - это мусор для сборщика).
+    static readonly string[] airLabels = AirLabels();
+    static string[] AirLabels()
+    {
+        var labels = new string[181];
+        for (int i = 0; i < labels.Length; i++) labels[i] = i + " с";
+        return labels;
+    }
+
     int shownAir = -1;
     int shownHealth = -1;
     int shownFlares = -1;
@@ -96,6 +104,11 @@ public class GameManager : MonoBehaviour
         hasPrototype = Application.CanStreamedLevelBeLoaded("Prototype");
         menu = gameObject.AddComponent<EchoMenu>();
         menu.Build(this);
+        // Первый вывод подсказки раньше расширял атлас шрифта в середине забега.
+        messageText.text = "ПКМ или F - ракетница. Зарядов: 0123456789 + с воздуха";
+        GetComponent<DialogueUI>().WarmUp();
+        messageText.text = "";
+        Spark.WarmUp();
         UpdatePauseHint();
         if (!DemoRoute.Enabled && PlayerPrefs.HasKey("echo.full"))
             Screen.fullScreen = PlayerPrefs.GetInt("echo.full") != 0;
@@ -232,6 +245,7 @@ public class GameManager : MonoBehaviour
 
     public void StartGame()
     {
+        startPanel.SetActive(false);
         gameState = GameState.Playing;
         player.canMove = true;
         StartCoroutine(StartMessages());
@@ -293,7 +307,7 @@ public class GameManager : MonoBehaviour
         if (airSeconds != shownAir)
         {
             shownAir = airSeconds;
-            airText.text = airSeconds + " с";
+            airText.text = airSeconds < airLabels.Length ? airLabels[airSeconds] : airSeconds + " с";
             airText.color = lowAir ? new Color(1f, 0.4f, 0.35f) : Color.white;
             airFill.color = lowAir ? new Color(1f, 0.38f, 0.32f) : new Color(0.45f, 0.9f, 0.85f);
         }

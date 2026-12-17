@@ -33,6 +33,12 @@ public class DemoRoute : MonoBehaviour
         if (!Film) GetComponent<DialogueUI>().Skip = true;
         yield return new WaitUntil(() => game.IsPlaying);
         Debug.Log("ROUTE start " + Screen.width + "x" + Screen.height);
+#if DEVELOPMENT_BUILD
+        if (Flag("-echoProfile"))
+        {
+            StartCoroutine(Profile());
+        }
+#endif
         if (game.Level == 0) yield return Station();
         else if (game.Level == 1) yield return Tunnel();
         else yield return Depot();
@@ -120,10 +126,27 @@ public class DemoRoute : MonoBehaviour
         yield return Walk(25, 6.4f, false, true);
     }
 
+#if DEVELOPMENT_BUILD
+    IEnumerator Profile()
+    {
+        yield return new WaitForSeconds(1);
+        string file = System.IO.Path.Combine(Application.temporaryCachePath, game.gameObject.scene.name + ".raw");
+        UnityEngine.Profiling.Profiler.logFile = file;
+        UnityEngine.Profiling.Profiler.enableBinaryLog = true;
+        UnityEngine.Profiling.Profiler.enabled = true;
+        yield return new WaitForSecondsRealtime(9);
+        UnityEngine.Profiling.Profiler.enabled = false;
+        UnityEngine.Profiling.Profiler.enableBinaryLog = false;
+        UnityEngine.Profiling.Profiler.logFile = "";
+        Debug.Log("PROFILE " + file);
+        Application.Quit();
+    }
+#endif
+
     void Snap(string label)
     {
         Debug.Log("ROUTE " + label + " " + player.transform.position);
-        if (!Film) ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.temporaryCachePath, label + Screen.height + ".png"));
+        if (!Film && !Flag("-echoProfile")) ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.temporaryCachePath, label + Screen.height + ".png"));
     }
 
     void FireAt(float x, float y)
