@@ -139,4 +139,40 @@ public class Mechanics
         Assert.AreEqual(FlareGun.Capacity, gun.ammo);
         Assert.IsFalse(gun.Collect());
     }
+
+    [UnityTest]
+    public IEnumerator LevelScenesHaveExpectedAirAndGuards()
+    {
+        foreach (var scene in new[] { "Tunnel", "Depot" })
+        {
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            game = GameManager.Instance;
+            Assert.AreEqual(scene == "Tunnel" ? 48 : 62, game.Air);
+            Assert.AreEqual(scene == "Tunnel" ? 5 : 8, EnemyAI.All.Count);
+            Assert.AreEqual(3, StoryDirector.Instance.NotesTotal);
+            Assert.AreEqual(scene == "Depot", Object.FindObjectOfType<DepotGate>() != null);
+            game.StartGame();
+            game.DamagePlayer();
+            game.DamagePlayer();
+            game.DamagePlayer();
+            Assert.IsTrue(game.endPanel.activeSelf);
+            Assert.IsFalse(game.IsPlaying);
+            Assert.AreEqual("Тебя услышали", game.endTitle.text);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator SkipReturnsCameraAndControl()
+    {
+        player.canMove = false;
+        bool done = false;
+        StoryDirector.Instance.PlayIntro(() => { game.StartGame(); done = true; });
+        game.GetComponent<DialogueUI>().Skip = true;
+        float deadline = Time.realtimeSinceStartup + 3;
+        while (!done && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.IsTrue(done);
+        Assert.IsTrue(player.canMove);
+        Assert.AreSame(player.transform, game.cameraFollow.target);
+    }
 }

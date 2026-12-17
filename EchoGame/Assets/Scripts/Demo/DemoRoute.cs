@@ -39,7 +39,8 @@ public class DemoRoute : MonoBehaviour
             StartCoroutine(Profile());
         }
 #endif
-        if (game.Level == 0) yield return Station();
+        if (Flag("-echoChase") && game.Level == 0) yield return Chase();
+        else if (game.Level == 0) yield return Station();
         else if (game.Level == 1) yield return Tunnel();
         else yield return Depot();
         if (!Film) GetComponent<DialogueUI>().Skip = true;
@@ -47,8 +48,21 @@ public class DemoRoute : MonoBehaviour
         yield return new WaitForSecondsRealtime(1);
         Snap("end");
         Debug.Log("ROUTE end " + game.endTitle.text + " health=" + game.Health + " air=" + game.Air);
-        yield return new WaitForSecondsRealtime(Film ? 7 : 1);
+        yield return new WaitForSecondsRealtime(Film || Flag("-echoChase") ? 8 : 1);
         Application.Quit();
+    }
+
+    // Отдельный дубль погони. Пытаемся бежать рядом с патрулём вместо скрытного прохода.
+    IEnumerator Chase()
+    {
+        yield return Walk(3.8f, 1.6f, false, true);
+        yield return Walk(5, 3.2f);
+        yield return Walk(9, 3.2f, false, true);
+        for (int i = 0; i < 10 && game.IsPlaying; i++)
+        {
+            yield return Walk(16, 3.35f, false, true);
+            yield return Walk(8.7f, 3.35f, false, true);
+        }
     }
 
     IEnumerator Station()
@@ -145,8 +159,8 @@ public class DemoRoute : MonoBehaviour
 
     void Snap(string label)
     {
-        Debug.Log("ROUTE " + label + " " + player.transform.position);
-        if (!Film && !Flag("-echoProfile")) ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.temporaryCachePath, label + Screen.height + ".png"));
+        Debug.Log("ROUTE " + label + " " + player.transform.position + " t=" + Time.realtimeSinceStartup);
+        if (!Film && !Flag("-echoProfile") && !Flag("-echoChase")) ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.temporaryCachePath, label + Screen.height + ".png"));
     }
 
     void FireAt(float x, float y)
